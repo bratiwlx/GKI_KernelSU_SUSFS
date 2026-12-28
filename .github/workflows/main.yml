@@ -200,6 +200,8 @@ jobs:
           # NoMount, kernelsu/bakasu roots, and SUSFS; KernelSU-Next stays latest.
           COMMIT_MODE="${{ inputs.commit_mode || 'verified' }}"
           echo "commit_mode=${COMMIT_MODE}"
+          SCHED_SUSFS="${{ inputs.use_susfs || 'false' }}"
+          echo "sched_susfs=${SCHED_SUSFS}"
 
           retry() {
             local n=0
