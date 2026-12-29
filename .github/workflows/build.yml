@@ -83,6 +83,8 @@ jobs:
     name: "${{ inputs.kernel_version }}.${{ inputs.sublevel }}-${{ inputs.android_version }}-${{ inputs.os_patch_level }} (${{ inputs.variant }})"
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      NOMOUNT_COMMIT: ${{ inputs.nomount_commit }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -518,6 +520,7 @@ jobs:
 
       - name: Write Build-verified only artifact metadata
         if: success() && inputs.root_flavor != '' && inputs.root_flavor != 'none'
+        continue-on-error: true
         uses: ./.github/actions/build-metadata
         with:
           summary_base: ${{ steps.build-summary.outputs.summary_base }}
