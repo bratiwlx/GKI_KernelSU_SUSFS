@@ -223,7 +223,39 @@ jobs:
         with:
           flavor: ${{ inputs.root_flavor }}
           commit: ${{ inputs.root_commit }}
-
+      
+      - name: Fix SukiSU-Nova 6.8+ LSM API (lsm_id)
+        if: inputs.root_flavor == 'sukisu-ultra'
+        shell: bash
+        working-directory: ${{ github.workspace }}/kernel/common
+        run: |
+          python3 - <<'PY'
+          p = "drivers/kernelsu/hook/lsm_hook.c"
+          s = open(p).read()
+          decl = (
+              "#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0)\n"
+              'static const struct lsm_id ksu_lsm_id = { .name = "ksu", .id = 0 };\n'
+              "#endif\n\n"
+          )
+          old_call = '    security_add_hooks(ksu_hooks, ARRAY_SIZE(ksu_hooks), "ksu");'
+          new_call = (
+              "#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0)\n"
+              "    security_add_hooks(ksu_hooks, ARRAY_SIZE(ksu_hooks), &ksu_lsm_id);\n"
+              "#else\n"
+              '    security_add_hooks(ksu_hooks, ARRAY_SIZE(ksu_hooks), "ksu");\n'
+              "#endif"
+          )
+          if old_call not in s:
+              print("LSM fix: already patched or target absent, skipping")
+          else:
+              assert s.count("void __init ksu_lsm_hook_init(void)") == 1
+              s = s.replace(old_call, new_call, 1)
+              s = s.replace("void __init ksu_lsm_hook_init(void)",
+                            decl + "void __init ksu_lsm_hook_init(void)", 1)
+              open(p, "w").write(s)
+              print("LSM fix: patched 6.8+ lsm_id in", p)
+          PY
+      
       - name: Mark No Root build metadata
         if: inputs.root_flavor == 'none'
         uses: ./.github/actions/mark-no-root-build-metadata
@@ -427,7 +459,7 @@ jobs:
           compression-level: 9
 
       - name: Apply Kernel Bypass Hack
-        if: ${{ inputs.allow_version_mismatch == 'true' }}
+        if: ${{ inputs.allow_version_mismatch }}
         uses: ./.github/actions/bypass-kernel
         with:
           version: ${{ inputs.version }}
